@@ -1,0 +1,1762 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spider-Man: El Último Balanceo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body {
+    background-color: #07070c;
+    color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    width: 100vw;
+  }
+  #game-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    max-width: min(1600px, 100vw);
+    max-height: min(900px, 100vh);
+    aspect-ratio: 16 / 9;
+    box-shadow: 0 0 50px rgba(220, 20, 60, 0.3);
+    background: #120813;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  #ui-layer {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 20px 30px;
+  }
+  .top-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+  .hud-box {
+    background: rgba(15, 15, 25, 0.85);
+    border: 2px solid #e62429;
+    padding: 12px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+  }
+  .hud-title { font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: #ff6b6b; margin-bottom: 5px; }
+  .bar-bg { width: 220px; height: 14px; background: #2a2a35; border-radius: 7px; overflow: hidden; border: 1px solid #444; }
+  #suit-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #e62429, #ff4d4d); transition: width 0.3s; }
+  #progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #3b82f6, #a855f7); transition: width 0.1s; }
+  
+  .controls-hint {
+    text-align: right;
+    font-size: 13px;
+    color: #ccc;
+    line-height: 1.5;
+  }
+  .key {
+    background: #222; border: 1px solid #666; padding: 2px 6px; border-radius: 4px; color: #fff; font-weight: bold;
+  }
+
+  .bottom-hud {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding-bottom: 10px;
+  }
+  #special-btn {
+    pointer-events: auto;
+    background: linear-gradient(135deg, #d91e2a, #8a0e16);
+    color: white;
+    border: 3px solid #ff9999;
+    padding: 14px 28px;
+    font-size: 16px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 0 25px rgba(230, 36, 41, 0.7);
+    transition: transform 0.1s, filter 0.2s, opacity 0.2s;
+  }
+  #special-btn:hover:not(:disabled) { transform: scale(1.05); filter: brightness(1.15); }
+  #special-btn:active:not(:disabled) { transform: scale(0.96); }
+  #special-btn:disabled {
+    background: #333;
+    border-color: #555;
+    color: #888;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  #overlay-screen {
+    position: absolute;
+    inset: 0;
+    background: rgba(10, 5, 12, 0.88);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    z-index: 20;
+    padding: 20px;
+  }
+  #overlay-screen h1 {
+    font-size: 48px;
+    color: #e62429;
+    text-shadow: 0 0 20px rgba(230,36,41,0.8);
+    margin-bottom: 10px;
+    letter-spacing: 2px;
+  }
+  #overlay-screen p {
+    max-width: 650px;
+    font-size: 18px;
+    color: #ddd;
+    margin-bottom: 30px;
+    line-height: 1.6;
+  }
+  .btn-start {
+    background: #e62429;
+    color: white;
+    border: none;
+    padding: 16px 40px;
+    font-size: 20px;
+    font-weight: bold;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 5px 20px rgba(230, 36, 41, 0.5);
+  }
+  .btn-start:hover { background: #ff2e34; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="gameCanvas" width="1440" height="810"></canvas>
+
+  <div id="ui-layer">
+    <div class="top-hud">
+      <div class="hud-box">
+        <div class="hud-title">Integridad del Traje</div>
+        <div class="bar-bg"><div id="suit-bar"></div></div>
+        <div class="hud-title" style="margin-top: 10px; color: #7dd3fc;">Distancia al Clímax</div>
+        <div class="bar-bg"><div id="progress-bar"></div></div>
+      </div>
+
+      <div class="hud-box controls-hint">
+        <div><span class="key">CLIC IZQ</span> / <span class="key">ESPACIO</span> — Lanzar / Soltar Telaraña</div>
+        <div><span class="key">W</span> <span class="key">S</span> o <span class="key">↑</span> <span class="key">↓</span> — Ajustar largo de telaraña</div>
+        <div><span class="key">E</span> o <span class="key">BOTÓN</span> — Golpear a Deadpool o Wolverine</div>
+      </div>
+    </div>
+
+    <div class="bottom-hud">
+      <button id="special-btn">Golpear a Deadpool o Wolverine (Listo)</button>
+    </div>
+  </div>
+
+  <div id="overlay-screen">
+    <h1>SPIDER-MAN: ÚLTIMO BALANCEO</h1>
+    <p>La ciudad se desmorona bajo una lluvia de meteoritos. Balancéate entre cornisas y vigas expuestas, esquiva las emboscadas de Wolverine y Deadpool, y llega hasta Magneto antes de que sea demasiado tarde.</p>
+    <button class="btn-start" id="start-btn">COMENZAR MISIÓN</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+
+// UI Elements
+const suitBar = document.getElementById('suit-bar');
+const progressBar = document.getElementById('progress-bar');
+const specialBtn = document.getElementById('special-btn');
+const overlayScreen = document.getElementById('overlay-screen');
+const startBtn = document.getElementById('start-btn');
+
+// Game Constants & State
+const GRAVITY = 0.42;
+const GAME_DURATION_FRAMES = 60 * 65; // ~65 segundos de acción intensa antes del clímax
+let gameState = 'START'; // START, PLAYING, CLIMAX, ENDING, GAMEOVER
+let frameCount = 0;
+let cameraX = 0;
+let screenShake = 0;
+
+// Input state
+const keys = {};
+let isWebPressed = false;
+
+// Entities
+let spidey = {};
+let buildings = [];
+let meteors = [];
+let bgBuildings = [];
+let particles = [];
+let warnings = [];
+let activeAttacks = [];
+let thrownDebris = [];
+let enemySlowTimer = 0;
+let nextAttackTimer = 180;
+let specialCooldown = 0;
+const SPECIAL_MAX_CD = 420; // 7 segundos
+
+// Climax & Ending variables
+let magneto = {};
+let fallingClimaxDebris = [];
+let climaxTimer = 0;
+let endingPhase = 0;
+let explosionRadius = 0;
+let whiteFlash = 0;
+
+function resetGame() {
+  frameCount = 0;
+  cameraX = 0;
+  screenShake = 0;
+  enemySlowTimer = 0;
+  nextAttackTimer = 160;
+  specialCooldown = 0;
+  whiteFlash = 0;
+  endingPhase = 0;
+  explosionRadius = 0;
+  climaxTimer = 0;
+  magneto = {};
+  isWebPressed = false;
+  specialBtn.classList.remove('hidden');
+
+  spidey = {
+    x: 250,
+    y: 250,
+    vx: 7,
+    vy: 0,
+    radius: 22,
+    damage: 0, // 0 a 6 niveles de daño en el traje
+    maxDamage: 6,
+    invuln: 0,
+    webActive: false,
+    anchorX: 0,
+    anchorY: 0,
+    anchorObj: null,
+    webLength: 0,
+    angle: 0,
+    sadFace: false
+  };
+
+  buildings = [];
+  meteors = [];
+  particles = [];
+  warnings = [];
+  activeAttacks = [];
+  thrownDebris = [];
+  fallingClimaxDebris = [];
+
+  // Generar edificios de fondo (paralaje)
+  bgBuildings = [];
+  for (let i = 0; i < 25; i++) {
+    bgBuildings.push({
+      x: i * 180,
+      w: 110 + Math.random() * 90,
+      h: 250 + Math.random() * 350,
+      brokenTop: Math.random() > 0.4
+    });
+  }
+
+  // Generar primeros edificios jugables
+  let curX = 100;
+  for (let i = 0; i < 15; i++) {
+    curX = spawnBuilding(curX, i < 2);
+  }
+
+  // Iniciar colgado de la primera viga para empezar fluido
+  const firstAnchor = buildings[1].anchors[0];
+  spidey.webActive = true;
+  spidey.anchorX = firstAnchor.x;
+  spidey.anchorY = firstAnchor.y;
+  spidey.anchorObj = buildings[1];
+  spidey.webLength = Math.hypot(spidey.x - spidey.anchorX, spidey.y - spidey.anchorY);
+
+  updateHUD();
+}
+
+function spawnBuilding(startX, isSafeStart = false) {
+  const width = 200 + Math.random() * 140;
+  const height = isSafeStart ? 320 : 200 + Math.random() * 300;
+  const y = H - height;
+  const collapses = !isSafeStart && Math.random() < 0.35;
+
+  // Puntos de enganche (cornisas y vigas metálicas expuestas)
+  const anchors = [];
+  // Viga superior izquierda
+  anchors.push({ x: startX - 15, y: y + 25, type: 'beam' });
+  // Cornisa derecha
+  anchors.push({ x: startX + width + 12, y: y + 55, type: 'ledge' });
+  // Viga alta sobresaliente
+  if (Math.random() > 0.3) {
+    anchors.push({ x: startX + width * 0.5, y: y - 35, type: 'spire' });
+  }
+
+  // Ventanas rotas detalladas
+  const windows = [];
+  const cols = Math.floor((width - 40) / 38);
+  const rows = Math.floor((height - 60) / 48);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (Math.random() > 0.25) {
+        windows.push({
+          rx: 22 + c * 38,
+          ry: 45 + r * 48,
+          broken: Math.random() > 0.45,
+          lit: Math.random() > 0.85
+        });
+      }
+    }
+  }
+
+  buildings.push({
+    x: startX,
+    y: y,
+    w: width,
+    h: height,
+    anchors: anchors,
+    windows: windows,
+    collapses: collapses,
+    isCollapsing: false,
+    collapseSpeed: 0,
+    cracks: Array.from({length: 4}, () => ({
+      rx: Math.random() * width,
+      ry: Math.random() * (height * 0.7),
+      len: 30 + Math.random() * 50
+    }))
+  });
+
+  const gap = isSafeStart ? 180 : 220 + Math.random() * 170;
+  return startX + width + gap;
+}
+
+// ---------------- CONTROLES ----------------
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!isWebPressed) {
+      isWebPressed = true;
+      shootWeb();
+    }
+  }
+  if (e.code === 'KeyE') {
+    triggerSpecialAbility();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+  if (e.code === 'Space') {
+    isWebPressed = false;
+    spidey.webActive = false;
+  }
+});
+
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button === 0 && (gameState === 'PLAYING' || gameState === 'CLIMAX')) {
+    isWebPressed = true;
+    shootWeb();
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 0) {
+    isWebPressed = false;
+    spidey.webActive = false;
+  }
+});
+
+specialBtn.addEventListener('click', triggerSpecialAbility);
+
+startBtn.addEventListener('click', () => {
+  overlayScreen.classList.add('hidden');
+  resetGame();
+  gameState = 'PLAYING';
+});
+
+function shootWeb() {
+  if (gameState !== 'PLAYING' && gameState !== 'CLIMAX') return;
+  let bestAnchor = null;
+  let bestObj = null;
+  let bestScore = Infinity;
+
+  if (gameState === 'PLAYING') {
+    for (const b of buildings) {
+      for (const a of b.anchors) {
+        const ax = a.x;
+        const ay = a.y + (b.isCollapsing ? b.collapseOffset || 0 : 0);
+        const dx = ax - spidey.x;
+        const dy = ay - spidey.y;
+        const dist = Math.hypot(dx, dy);
+        // Priorizar puntos por delante y por encima de Spider-Man
+        if (dx > -80 && dx < 680 && dy < 120 && dist < 700) {
+          const score = dist - (dx * 0.4);
+          if (score < bestScore) {
+            bestScore = score;
+            bestAnchor = { x: ax, y: ay, ref: a };
+            bestObj = b;
+          }
+        }
+      }
+    }
+  } else if (gameState === 'CLIMAX') {
+    // En el clímax se engancha a los pedazos de edificios que caen del cielo
+    for (const d of fallingClimaxDebris) {
+      const dx = d.x - spidey.x;
+      const dy = d.y - spidey.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 650 && dy < 150) {
+        if (dist < bestScore) {
+          bestScore = dist;
+          bestAnchor = { x: d.x, y: d.y, ref: d };
+          bestObj = d;
+        }
+      }
+    }
+  }
+
+  if (bestAnchor) {
+    spidey.webActive = true;
+    spidey.anchorX = bestAnchor.x;
+    spidey.anchorY = bestAnchor.y;
+    spidey.anchorRef = bestAnchor.ref;
+    spidey.anchorObj = bestObj;
+    spidey.webLength = Math.max(90, Math.min(480, Math.hypot(spidey.x - bestAnchor.x, spidey.y - bestAnchor.y)));
+    // Impulso inicial suave al enganchar
+    if (spidey.vx < 8) spidey.vx += 1.5;
+  }
+}
+
+// ---------------- HABILIDAD ESPECIAL ----------------
+function triggerSpecialAbility() {
+  if (gameState !== 'PLAYING' || specialCooldown > 0) return;
+  specialCooldown = SPECIAL_MAX_CD;
+  screenShake = 8;
+
+  // Lanza escombros con telaraña hacia Wolverine (adelante) y Deadpool (arriba/derecha)
+  const targets = [
+    { x: cameraX + W - 140, y: H * 0.55, name: 'Wolverine' },
+    { x: cameraX + W * 0.72, y: 120, name: 'Deadpool' }
+  ];
+
+  targets.forEach(t => {
+    thrownDebris.push({
+      x: spidey.x + 20,
+      y: spidey.y,
+      tx: t.x,
+      ty: t.y,
+      progress: 0,
+      rot: 0,
+      targetName: t.name
+    });
+  });
+
+  // Cancela ataques activos o avisos actuales
+  warnings = [];
+  activeAttacks = [];
+  enemySlowTimer = 330; // 5.5 segundos ralentizados
+}
+
+// ---------------- SISTEMA DE ATAQUES ENEMIGOS ----------------
+function scheduleEnemyAttack() {
+  const isWolverine = Math.random() < 0.5;
+  const slowFactor = enemySlowTimer > 0 ? 1.75 : 1.0;
+
+  if (isWolverine) {
+    // Wolverine ataca con garras por la parte de adelante
+    const laneY = 160 + Math.random() * (H - 340);
+    warnings.push({
+      type: 'wolverine',
+      y: laneY,
+      timer: Math.floor(85 * slowFactor),
+      maxTimer: Math.floor(85 * slowFactor),
+      text: '¡ALERTA! GARRAS DE WOLVERINE ADELANTE'
+    });
+  } else {
+    // Deadpool lanza espadas de forma aleatoria por la pantalla
+    const count = enemySlowTimer > 0 ? 2 : 3;
+    for (let i = 0; i < count; i++) {
+      const targetX = spidey.x + 150 + Math.random() * 750;
+      const targetY = 100 + Math.random() * (H - 220);
+      warnings.push({
+        type: 'deadpool',
+        x: targetX,
+        y: targetY,
+        timer: Math.floor((80 + i * 18) * slowFactor),
+        maxTimer: Math.floor((80 + i * 18) * slowFactor),
+        text: '¡CUIDADO! ESPADAS DE DEADPOOL'
+      });
+    }
+  }
+}
+
+function damageSpiderman() {
+  if (spidey.invuln > 0 || gameState !== 'PLAYING') return;
+  spidey.damage++;
+  spidey.invuln = 75;
+  screenShake = 14;
+
+  // Partículas de tela roja y azul rasgada
+  for (let i = 0; i < 18; i++) {
+    particles.push({
+      x: spidey.x,
+      y: spidey.y,
+      vx: (Math.random() - 0.5) * 10,
+      vy: (Math.random() - 0.5) * 10,
+      life: 35,
+      color: i % 2 === 0 ? '#e62429' : '#1d4ed8',
+      size: 4 + Math.random() * 4
+    });
+  }
+
+  updateHUD();
+
+  if (spidey.damage >= spidey.maxDamage) {
+    gameState = 'GAMEOVER';
+    overlayScreen.classList.remove('hidden');
+    overlayScreen.querySelector('h1').textContent = 'TRAJE DESTRUIDO';
+    overlayScreen.querySelector('p').textContent = 'Wolverine y Deadpool lograron detenerte antes de que pudieras alcanzar a Magneto.';
+    startBtn.textContent = 'INTENTAR DE NUEVO';
+  }
+}
+
+function updateHUD() {
+  const hpPct = Math.max(0, ((spidey.maxDamage - spidey.damage) / spidey.maxDamage) * 100);
+  suitBar.style.width = hpPct + '%';
+
+  const progPct = Math.min(100, (frameCount / GAME_DURATION_FRAMES) * 100);
+  progressBar.style.width = progPct + '%';
+
+  if (specialCooldown > 0) {
+    specialBtn.disabled = true;
+    specialBtn.textContent = `Recargando Telaraña (${Math.ceil(specialCooldown / 60)}s)`;
+  } else {
+    specialBtn.disabled = false;
+    specialBtn.textContent = 'Golpear a Deadpool o Wolverine [E]';
+  }
+}
+
+// ---------------- ACTUALIZACIÓN LÓGICA ----------------
+function update() {
+  if (screenShake > 0) screenShake *= 0.88;
+
+  // Meteoritos esporádicos en el cielo (coordenadas de pantalla para visibilidad constante)
+  if (Math.random() < 0.035) {
+    meteors.push({
+      x: 200 + Math.random() * (W + 400),
+      y: -50,
+      vx: -4 - Math.random() * 4,
+      vy: 6 + Math.random() * 5,
+      size: 4 + Math.random() * 8,
+      tail: []
+    });
+  }
+  meteors.forEach((m, idx) => {
+    m.tail.push({ x: m.x, y: m.y });
+    if (m.tail.length > 14) m.tail.shift();
+    m.x += m.vx;
+    m.y += m.vy;
+    if (m.y > H + 100) meteors.splice(idx, 1);
+  });
+
+  // Partículas
+  particles.forEach((p, idx) => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.2;
+    p.life--;
+    if (p.life <= 0) particles.splice(idx, 1);
+  });
+
+  if (gameState === 'PLAYING') {
+    frameCount++;
+    if (spidey.invuln > 0) spidey.invuln--;
+    if (specialCooldown > 0) specialCooldown--;
+    if (enemySlowTimer > 0) enemySlowTimer--;
+    updateHUD();
+
+    // Física de Spider-Man
+    applySpidermanPhysics(true);
+
+    // Cámara sigue suavemente dejando amplio campo de visión adelante
+    const targetCamX = spidey.x - 320;
+    cameraX += (targetCamX - cameraX) * 0.12;
+
+    // Edificios: derrumbes dinámicos y generación
+    const lastB = buildings[buildings.length - 1];
+    if (lastB.x < cameraX + W + 600) {
+      spawnBuilding(lastB.x + lastB.w + 220 + Math.random() * 160);
+    }
+
+    buildings.forEach(b => {
+      // Inicia derrumbe dinámico cuando Spider-Man se acerca
+      if (b.collapses && !b.isCollapsing && b.x < spidey.x + 420) {
+        b.isCollapsing = true;
+        screenShake = Math.max(screenShake, 6);
+      }
+      if (b.isCollapsing) {
+        b.collapseSpeed += 0.08;
+        b.y += b.collapseSpeed;
+        b.anchors.forEach(a => a.y += b.collapseSpeed);
+        if (Math.random() < 0.4) {
+          particles.push({
+            x: b.x + Math.random() * b.w,
+            y: b.y + 20,
+            vx: (Math.random() - 0.5) * 3,
+            vy: -1 - Math.random() * 2,
+            life: 30,
+            color: '#6b7280',
+            size: 6 + Math.random() * 8
+          });
+        }
+      }
+    });
+
+    // Limpiar edificios viejos
+    if (buildings.length > 12 && buildings[0].x + buildings[0].w < cameraX - 400) {
+      buildings.shift();
+    }
+
+    // Escombros lanzados por habilidad especial
+    thrownDebris.forEach((d, idx) => {
+      d.progress += 0.065;
+      d.rot += 0.25;
+      const curX = d.x + (d.tx - d.x) * d.progress;
+      const curY = d.y + (d.ty - d.y) * d.progress - Math.sin(d.progress * Math.PI) * 90;
+      d.curX = curX;
+      d.curY = curY;
+      if (d.progress >= 1) {
+        screenShake = 10;
+        for (let i = 0; i < 20; i++) {
+          particles.push({
+            x: d.tx, y: d.ty,
+            vx: (Math.random() - 0.5) * 12,
+            vy: (Math.random() - 0.5) * 12,
+            life: 30,
+            color: '#fbbf24',
+            size: 5
+          });
+        }
+        thrownDebris.splice(idx, 1);
+      }
+    });
+
+    // Ataques de Wolverine y Deadpool
+    nextAttackTimer--;
+    if (nextAttackTimer <= 0) {
+      scheduleEnemyAttack();
+      nextAttackTimer = enemySlowTimer > 0 ? 250 : 145 + Math.random() * 60;
+    }
+
+    warnings.forEach((w, idx) => {
+      w.timer--;
+      if (w.type === 'deadpool') {
+        // Ajustar ligeramente al desplazamiento de cámara para que el aviso sea claro en pantalla
+        w.x += spidey.vx * 0.45;
+      }
+      if (w.timer <= 0) {
+        if (w.type === 'wolverine') {
+          activeAttacks.push({
+            type: 'claws',
+            x: cameraX + W + 50,
+            y: w.y,
+            vx: enemySlowTimer > 0 ? -13 : -24,
+            w: 170,
+            h: 75,
+            life: 110
+          });
+        } else {
+          activeAttacks.push({
+            type: 'swords',
+            x: w.x,
+            y: w.y,
+            vx: enemySlowTimer > 0 ? -4 : -8,
+            vy: 2,
+            rot: 0,
+            radius: 48,
+            life: 55
+          });
+        }
+        warnings.splice(idx, 1);
+      }
+    });
+
+    activeAttacks.forEach((atk, idx) => {
+      atk.life--;
+      if (atk.type === 'claws') {
+        atk.x += atk.vx;
+        if (Math.abs(spidey.x - atk.x) < 75 && Math.abs(spidey.y - atk.y) < 42) {
+          damageSpiderman();
+        }
+      } else if (atk.type === 'swords') {
+        atk.x += atk.vx;
+        atk.y += atk.vy;
+        atk.rot += 0.35;
+        if (Math.hypot(spidey.x - atk.x, spidey.y - atk.y) < atk.radius + 14) {
+          damageSpiderman();
+        }
+      }
+      if (atk.life <= 0) activeAttacks.splice(idx, 1);
+    });
+
+    // Si cae al abismo, impulso de emergencia con telaraña (con pequeño daño)
+    if (spidey.y > H + 30) {
+      spidey.y = H - 120;
+      spidey.vy = -16;
+      spidey.vx = 9;
+      damageSpiderman();
+    }
+
+    // Comprobar inicio del Clímax con Magneto
+    if (frameCount >= GAME_DURATION_FRAMES) {
+      startClimax();
+    }
+
+  } else if (gameState === 'CLIMAX') {
+    climaxTimer++;
+    if (spidey.invuln > 0) spidey.invuln--;
+
+    // Generar pedazos de edificios cayendo del cielo para columpiarse
+    if (climaxTimer % 28 === 0) {
+      fallingClimaxDebris.push({
+        x: cameraX + 250 + Math.random() * (W - 350),
+        y: -60,
+        vy: 2.2 + Math.random() * 1.5,
+        w: 75 + Math.random() * 50,
+        h: 45 + Math.random() * 30,
+        rot: (Math.random() - 0.5) * 0.4
+      });
+    }
+    fallingClimaxDebris.forEach((d, idx) => {
+      d.y += d.vy;
+      if (d.y > H + 100) fallingClimaxDebris.splice(idx, 1);
+    });
+
+    // Actualizar posición de anclaje si está colgado de un escombro que cae
+    if (spidey.webActive && spidey.anchorObj) {
+      spidey.anchorX = spidey.anchorObj.x;
+      spidey.anchorY = spidey.anchorObj.y;
+    }
+
+    applySpidermanPhysics(false);
+
+    // Mantener a Spider-Man dentro de la arena del clímax
+    if (spidey.x < cameraX + 80) { spidey.x = cameraX + 80; spidey.vx = Math.max(4, spidey.vx); }
+    if (spidey.y > H - 60) { spidey.y = H - 60; spidey.vy = -14; }
+
+    // Movimiento flotante y magnético de Magneto con la bomba
+    magneto.floatPhase += 0.04;
+    magneto.x = cameraX + W - 240 + Math.sin(magneto.floatPhase * 0.7) * 45;
+    magneto.y = 260 + Math.cos(magneto.floatPhase) * 75;
+
+    // La bomba flota frente a Magneto controlada por su campo magnético
+    magneto.bombX = magneto.x - 85 + Math.sin(magneto.floatPhase * 1.5) * 15;
+    magneto.bombY = magneto.y + 15 + Math.cos(magneto.floatPhase * 1.5) * 15;
+
+    // Magneto usa pulsos magnéticos para repeler levemente si Spider-Man se acerca mucho
+    const distToBomb = Math.hypot(spidey.x - magneto.bombX, spidey.y - magneto.bombY);
+    if (distToBomb < 260) {
+      magneto.repelActive = true;
+      spidey.vx -= 0.18;
+    } else {
+      magneto.repelActive = false;
+    }
+
+    // Cuando Spider-Man está muy cerca de la bomba, se activa el desenlace cinematográfico
+    if (distToBomb < 155 || climaxTimer > 60 * 18) {
+      startEnding();
+    }
+
+  } else if (gameState === 'ENDING') {
+    updateEnding();
+  }
+}
+
+function applySpidermanPhysics(autoForward) {
+  if (spidey.webActive) {
+    if (keys['KeyW'] || keys['ArrowUp']) spidey.webLength = Math.max(70, spidey.webLength - 4);
+    if (keys['KeyS'] || keys['ArrowDown']) spidey.webLength = Math.min(500, spidey.webLength + 4);
+
+    spidey.vy += GRAVITY;
+    if (autoForward) spidey.vx += 0.14;
+
+    spidey.x += spidey.vx;
+    spidey.y += spidey.vy;
+
+    // Restricción de cuerda (péndulo)
+    const dx = spidey.x - spidey.anchorX;
+    const dy = spidey.y - spidey.anchorY;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > spidey.webLength) {
+      const nx = dx / dist;
+      const ny = dy / dist;
+      spidey.x = spidey.anchorX + nx * spidey.webLength;
+      spidey.y = spidey.anchorY + ny * spidey.webLength;
+
+      // Eliminar componente radial de la velocidad
+      const radialVel = spidey.vx * nx + spidey.vy * ny;
+      if (radialVel > 0) {
+        spidey.vx -= radialVel * nx;
+        spidey.vy -= radialVel * ny;
+      }
+      // Impulso tangencial hacia adelante
+      spidey.vx += 0.12;
+    }
+
+    // Limitar velocidad máxima
+    const speed = Math.hypot(spidey.vx, spidey.vy);
+    if (speed > 17) {
+      spidey.vx = (spidey.vx / speed) * 17;
+      spidey.vy = (spidey.vy / speed) * 17;
+    }
+    spidey.angle = Math.atan2(dy, dx) - Math.PI / 2;
+  } else {
+    // En el aire
+    spidey.vy += GRAVITY;
+    if (autoForward && spidey.vx < 6.5) spidey.vx += 0.08;
+    if (!autoForward) {
+      if (keys['KeyD'] || keys['ArrowRight']) spidey.vx += 0.25;
+      if (keys['KeyA'] || keys['ArrowLeft']) spidey.vx -= 0.25;
+    }
+    spidey.x += spidey.vx;
+    spidey.y += spidey.vy;
+    spidey.angle += 0.08;
+  }
+}
+
+function startClimax() {
+  gameState = 'CLIMAX';
+  warnings = [];
+  activeAttacks = [];
+  specialBtn.classList.add('hidden');
+  spidey.webActive = false;
+
+  magneto = {
+    x: cameraX + W - 240,
+    y: 260,
+    bombX: cameraX + W - 320,
+    bombY: 275,
+    floatPhase: 0,
+    repelActive: false,
+    expression: 'angry'
+  };
+
+  // Generar escombros iniciales en el aire
+  for (let i = 0; i < 6; i++) {
+    fallingClimaxDebris.push({
+      x: cameraX + 250 + i * 160,
+      y: 80 + (i % 3) * 90,
+      vy: 1.8,
+      w: 90,
+      h: 50,
+      rot: 0.1
+    });
+  }
+}
+
+function startEnding() {
+  gameState = 'ENDING';
+  endingPhase = 0;
+  climaxTimer = 0;
+  spidey.webActive = false;
+  spidey.sadFace = true;
+  magneto.expression = 'sad_angry';
+
+  // Posicionar para la escena dramática
+  spidey.x = magneto.x - 240;
+  spidey.y = magneto.y + 10;
+  spidey.vx = 0;
+  spidey.vy = 0;
+
+  // Telaraña que intenta alcanzar la bomba pero se queda corta
+  magneto.failedWebProgress = 0;
+  magneto.bombPullProgress = 0;
+  magneto.bombThrown = false;
+}
+
+function updateEnding() {
+  climaxTimer++;
+
+  if (endingPhase === 0) {
+    // Fase 0 (0 - 110 frames): Telaraña no alcanza la bomba y Magneto la atrae rápido hacia sí
+    magneto.failedWebProgress = Math.min(1, climaxTimer / 35);
+    magneto.bombPullProgress = Math.min(1, climaxTimer / 55);
+    const startBX = magneto.x - 135;
+    const endBX = magneto.x - 45;
+    magneto.bombX = startBX + (endBX - startBX) * magneto.bombPullProgress;
+    magneto.bombY = magneto.y + 15;
+
+    if (climaxTimer > 110) {
+      endingPhase = 1;
+      climaxTimer = 0;
+    }
+  } else if (endingPhase === 1) {
+    // Fase 1 (0 - 190 frames): Spider-Man cae con cara de tristeza y aparece el texto
+    spidey.vy += 0.085; // Caída lenta y dramática
+    spidey.y += spidey.vy;
+    spidey.x -= 0.4;
+
+    // A mitad de la caída, Magneto le lanza la bomba directamente hacia él
+    if (climaxTimer === 95) {
+      magneto.bombThrown = true;
+      magneto.expression = 'angry';
+      screenShake = 8;
+    }
+    if (magneto.bombThrown) {
+      const dx = spidey.x - magneto.bombX;
+      const dy = spidey.y - magneto.bombY;
+      magneto.bombX += dx * 0.095;
+      magneto.bombY += dy * 0.095;
+      if (Math.hypot(dx, dy) < 28) {
+        endingPhase = 2;
+        climaxTimer = 0;
+        explosionRadius = 15;
+        screenShake = 35;
+      }
+    }
+  } else if (endingPhase === 2) {
+    // Fase 2: Explota todo
+    explosionRadius += 38;
+    if (explosionRadius > W * 0.8) {
+      whiteFlash = Math.min(1, whiteFlash + 0.04);
+    }
+    if (climaxTimer > 160) {
+      gameState = 'GAMEOVER';
+      overlayScreen.classList.remove('hidden');
+      overlayScreen.querySelector('h1').textContent = 'FIN DE LA HISTORIA';
+      overlayScreen.querySelector('p').innerHTML = '"No pude salvar mi mundo, pero al menos lo intenté."';
+      startBtn.textContent = 'VOLVER A JUGAR';
+    }
+  }
+}
+
+// ---------------- RENDERIZADO DETALLADO ----------------
+function draw() {
+  ctx.save();
+
+  // Aplicar temblor de cámara
+  if (screenShake > 0.5) {
+    const sx = (Math.random() - 0.5) * screenShake;
+    const sy = (Math.random() - 0.5) * screenShake;
+    ctx.translate(sx, sy);
+  }
+
+  // 1. Cielo dramático apocalíptico
+  drawSky();
+
+  // 2. Meteoritos
+  drawMeteors();
+
+  // 3. Edificios lejanos (Paralaje)
+  drawBackgroundBuildings();
+
+  ctx.save();
+  ctx.translate(-cameraX, 0);
+
+  // 4. Edificios destruidos detallados con cornisas y vigas
+  if (gameState === 'PLAYING' || gameState === 'START') {
+    drawForegroundBuildings();
+  }
+
+  // 5. Escombros del clímax
+  if (gameState === 'CLIMAX' || gameState === 'ENDING') {
+    drawClimaxDebris();
+  }
+
+  // 6. Enemigos visibles en bordes (Wolverine y Deadpool)
+  if (gameState === 'PLAYING') {
+    drawEnemiesPresence();
+  }
+
+  // 7. Telaraña detallada de Spider-Man
+  if (spidey.webActive) {
+    drawDetailedWeb(spidey.x, spidey.y, spidey.anchorX, spidey.anchorY);
+  }
+
+  // 8. Escombros lanzados por habilidad especial
+  drawThrownDebris();
+
+  // 9. Spider-Man muy detallado (con daño progresivo y expresiones)
+  drawDetailedSpiderman();
+
+  // 10. Magneto y la bomba en el clímax / desenlace
+  if (gameState === 'CLIMAX' || gameState === 'ENDING') {
+    drawMagnetoAndBomb();
+  }
+
+  // 11. Avisos y ataques de Wolverine / Deadpool
+  if (gameState === 'PLAYING') {
+    drawWarningsAndAttacks();
+  }
+
+  // 12. Partículas
+  particles.forEach(p => {
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = Math.max(0, p.life / 35);
+    ctx.fillRect(p.x, p.y, p.size, p.size);
+  });
+  ctx.globalAlpha = 1;
+
+  // 13. Explosión final
+  if (gameState === 'ENDING' && endingPhase === 2) {
+    drawExplosion();
+  }
+
+  ctx.restore();
+
+  // 14. Subtítulo dramático del desenlace
+  if (gameState === 'ENDING' && (endingPhase === 1 || endingPhase === 2)) {
+    drawEndingQuote();
+  }
+
+  // Destello blanco final de explosión
+  if (whiteFlash > 0) {
+    ctx.fillStyle = `rgba(255, 250, 240, ${whiteFlash})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  ctx.restore();
+}
+
+function drawSky() {
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#09040e');
+  grad.addColorStop(0.35, '#2b0b1e');
+  grad.addColorStop(0.7, '#6e1922');
+  grad.addColorStop(1, '#c2410c');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Nubes de humo y tormenta en el horizonte (módulo positivo continuo)
+  ctx.fillStyle = 'rgba(15, 8, 18, 0.45)';
+  const cloudSpan = W + 300;
+  for (let i = 0; i < 8; i++) {
+    const cx = (((i * 260 - cameraX * 0.05) % cloudSpan) + cloudSpan) % cloudSpan - 100;
+    const cy = 120 + (i % 3) * 65;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 110, 0, Math.PI * 2);
+    ctx.arc(cx + 80, cy + 15, 95, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawMeteors() {
+  meteors.forEach(m => {
+    const sx = m.x;
+    // Estela de fuego
+    for (let i = 0; i < m.tail.length; i++) {
+      const t = m.tail[i];
+      const alpha = (i / m.tail.length) * 0.7;
+      ctx.fillStyle = i > m.tail.length * 0.6 ? `rgba(254, 240, 138, ${alpha})` : `rgba(234, 88, 12, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, m.size * (i / m.tail.length), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Núcleo del meteorito
+    ctx.fillStyle = '#fffbeb';
+    ctx.beginPath();
+    ctx.arc(sx, m.y, m.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function drawBackgroundBuildings() {
+  const span = 25 * 180;
+  bgBuildings.forEach(b => {
+    const bx = (((b.x - cameraX * 0.25) % span) + span) % span;
+    const drawX = bx > span - 200 ? bx - span : bx;
+    const by = H - b.h;
+    ctx.fillStyle = '#180c18';
+    ctx.beginPath();
+    ctx.moveTo(drawX, H);
+    ctx.lineTo(drawX, by);
+    if (b.brokenTop) {
+      ctx.lineTo(drawX + b.w * 0.3, by + 25);
+      ctx.lineTo(drawX + b.w * 0.65, by - 15);
+      ctx.lineTo(drawX + b.w, by + 30);
+    } else {
+      ctx.lineTo(drawX + b.w, by);
+    }
+    ctx.lineTo(drawX + b.w, H);
+    ctx.closePath();
+    ctx.fill();
+  });
+}
+
+function drawForegroundBuildings() {
+  buildings.forEach(b => {
+    if (b.x + b.w < cameraX - 150 || b.x > cameraX + W + 150) return;
+
+    ctx.save();
+    // Estructura principal de concreto dañado
+    const bGrad = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y);
+    bGrad.addColorStop(0, '#1e222d');
+    bGrad.addColorStop(0.5, '#2c313f');
+    bGrad.addColorStop(1, '#161922');
+    ctx.fillStyle = bGrad;
+
+    // Silueta con techo destruido irregular
+    ctx.beginPath();
+    ctx.moveTo(b.x, H + 200);
+    ctx.lineTo(b.x, b.y + 15);
+    ctx.lineTo(b.x + b.w * 0.22, b.y);
+    ctx.lineTo(b.x + b.w * 0.45, b.y + 22);
+    ctx.lineTo(b.x + b.w * 0.75, b.y + 5);
+    ctx.lineTo(b.x + b.w, b.y + 28);
+    ctx.lineTo(b.x + b.w, H + 200);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#0f1117';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Grietas estructurales
+    ctx.strokeStyle = '#0b0d12';
+    ctx.lineWidth = 2;
+    b.cracks.forEach(c => {
+      ctx.beginPath();
+      ctx.moveTo(b.x + c.rx, b.y + c.ry);
+      ctx.lineTo(b.x + c.rx + 12, b.y + c.ry + c.len * 0.5);
+      ctx.lineTo(b.x + c.rx - 8, b.y + c.ry + c.len);
+      ctx.stroke();
+    });
+
+    // Ventanas rotas e iluminadas por incendios lejanos
+    b.windows.forEach(w => {
+      const wx = b.x + w.rx;
+      const wy = b.y + w.ry;
+      ctx.fillStyle = w.lit ? '#7c2d12' : '#0b0d13';
+      ctx.fillRect(wx, wy, 22, 30);
+      if (w.broken) {
+        // Cristales rotos en las esquinas
+        ctx.fillStyle = '#38bdf8';
+        ctx.globalAlpha = 0.25;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + 12, wy);
+        ctx.lineTo(wx, wy + 14);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    });
+
+    // Cornisas y vigas metálicas donde se engancha la telaraña
+    b.anchors.forEach(a => {
+      if (a.type === 'beam') {
+        // Viga de acero roja oxidada sobresaliendo
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(a.x - 10, a.y - 6, 45, 12);
+        ctx.strokeStyle = '#fca5a5';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(a.x - 10, a.y - 6, 45, 12);
+      } else if (a.type === 'ledge') {
+        // Cornisa de piedra
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(a.x - 30, a.y - 8, 38, 16);
+      } else {
+        // Antena / viga vertical rota
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y + 45);
+        ctx.lineTo(a.x, a.y);
+        ctx.stroke();
+      }
+      // Indicador visual sutil de punto de anclaje disponible
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.restore();
+  });
+}
+
+function drawDetailedWeb(x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.hypot(dx, dy);
+  const angle = Math.atan2(dy, dx);
+
+  ctx.save();
+  ctx.translate(x1, y1);
+  ctx.rotate(angle);
+
+  // Hilo principal brillante
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(dist, 0);
+  ctx.stroke();
+
+  // Trenzado en zig-zag detallado a lo largo de la telaraña
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  const step = 14;
+  for (let i = 10; i < dist - 10; i += step) {
+    ctx.moveTo(i, -4);
+    ctx.lineTo(i + step * 0.5, 4);
+    ctx.lineTo(i + step, -4);
+  }
+  ctx.stroke();
+
+  // Nudo de telaraña en el punto de enganche
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(dist, 0, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function drawDetailedSpiderman() {
+  ctx.save();
+  ctx.translate(spidey.x, spidey.y);
+
+  if (spidey.invuln > 0 && Math.floor(spidey.invuln / 4) % 2 === 0) {
+    ctx.globalAlpha = 0.5;
+  }
+
+  // Pose dinámica según velocidad y balanceo
+  const tilt = spidey.webActive ? spidey.angle * 0.45 : Math.atan2(spidey.vy, spidey.vx) * 0.5;
+  ctx.rotate(tilt);
+
+  const dmg = spidey.damage; // 0 a 6
+
+  // Piernas en pose acrobática
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  // Pierna trasera (azul con bota roja)
+  ctx.strokeStyle = dmg >= 3 ? '#d97706' : '#1d4ed8'; // Si hay daño, se ve piel/raspón
+  ctx.beginPath();
+  ctx.moveTo(-4, 10);
+  ctx.lineTo(-18, 22);
+  ctx.lineTo(-12, 34);
+  ctx.stroke();
+  // Pierna delantera flexionada
+  ctx.strokeStyle = '#1e40af';
+  ctx.beginPath();
+  ctx.moveTo(4, 10);
+  ctx.lineTo(16, 18);
+  ctx.lineTo(8, 30);
+  ctx.stroke();
+  // Botas rojas
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(-15, 28); ctx.lineTo(-12, 34);
+  ctx.moveTo(12, 24); ctx.lineTo(8, 30);
+  ctx.stroke();
+
+  // Torso atlético con sombreado
+  const torsoGrad = ctx.createLinearGradient(-12, -14, 12, 14);
+  torsoGrad.addColorStop(0, '#ef4444');
+  torsoGrad.addColorStop(0.7, '#b91c1c');
+  torsoGrad.addColorStop(1, '#7f1d1d');
+  ctx.fillStyle = torsoGrad;
+  ctx.beginPath();
+  ctx.moveTo(-11, -12);
+  ctx.lineTo(11, -12);
+  ctx.lineTo(7, 13);
+  ctx.lineTo(-7, 13);
+  ctx.closePath();
+  ctx.fill();
+
+  // Laterales azules del traje
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(-10, -4, 4, 15);
+  ctx.fillRect(6, -4, 4, 15);
+
+  // Patrón de telaraña en el torso
+  ctx.strokeStyle = 'rgba(15, 15, 20, 0.65)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, -12); ctx.lineTo(0, 12);
+  ctx.moveTo(-9, -4); ctx.lineTo(9, -4);
+  ctx.moveTo(-8, 3); ctx.lineTo(8, 3);
+  ctx.stroke();
+
+  // Araña negra en el pecho
+  ctx.fillStyle = '#09090b';
+  ctx.beginPath();
+  ctx.ellipse(0, -2, 2.5, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // DAÑO PROGRESIVO EN EL TRAJE (rasgaduras donde se ve piel/músculo)
+  if (dmg >= 1) {
+    // Rasgadura en hombro izquierdo
+    ctx.fillStyle = '#e0ac69';
+    ctx.beginPath(); ctx.arc(-8, -8, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  if (dmg >= 2) {
+    // Rasgadura en costado derecho
+    ctx.fillStyle = '#d49a5a';
+    ctx.beginPath(); ctx.ellipse(6, 4, 4, 6, 0.3, 0, Math.PI * 2); ctx.fill();
+  }
+  if (dmg >= 4) {
+    // Gran rasgadura en el pecho
+    ctx.fillStyle = '#e0ac69';
+    ctx.beginPath();
+    ctx.moveTo(-5, -3); ctx.lineTo(4, -6); ctx.lineTo(2, 5); ctx.closePath();
+    ctx.fill();
+  }
+
+  // Brazos
+  ctx.lineWidth = 6;
+  // Brazo lanzando telaraña
+  ctx.strokeStyle = dmg >= 5 ? '#e0ac69' : '#dc2626';
+  ctx.beginPath();
+  ctx.moveTo(8, -10);
+  if (spidey.webActive) {
+    ctx.lineTo(18, -24);
+  } else {
+    ctx.lineTo(20, -4);
+  }
+  ctx.stroke();
+  // Brazo trasero
+  ctx.strokeStyle = '#b91c1c';
+  ctx.beginPath();
+  ctx.moveTo(-8, -10);
+  ctx.lineTo(-20, -2);
+  ctx.stroke();
+
+  // Cabeza / Máscara muy detallada
+  ctx.save();
+  ctx.translate(2, -19);
+  const headGrad = ctx.createRadialGradient(-2, -2, 2, 0, 0, 12);
+  headGrad.addColorStop(0, '#f87171');
+  headGrad.addColorStop(0.6, '#dc2626');
+  headGrad.addColorStop(1, '#7f1d1d');
+  ctx.fillStyle = headGrad;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 10, 12, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Patrón de telaraña en la máscara
+  ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(0, -11); ctx.lineTo(0, 11);
+  ctx.moveTo(-9, 0); ctx.lineTo(9, 0);
+  ctx.arc(0, 0, 6, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Si el daño es >= 3 o >= 5, la máscara está rota dejando ver parte del rostro
+  if (dmg >= 3) {
+    ctx.fillStyle = '#e0ac69';
+    ctx.beginPath();
+    ctx.arc(-4, 4, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (dmg >= 5 || spidey.sadFace) {
+    // Mitad inferior de la máscara desgarrada mostrando expresión
+    ctx.fillStyle = '#e0ac69';
+    ctx.beginPath();
+    ctx.arc(1, 5, 6.5, 0, Math.PI);
+    ctx.fill();
+  }
+
+  // Ojos blancos expresivos con borde negro grueso
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#09090b';
+  ctx.lineWidth = 2;
+
+  if (spidey.sadFace) {
+    // Ojos inclinados de profunda tristeza
+    ctx.beginPath();
+    ctx.moveTo(-6, -3); ctx.lineTo(-1, -1); ctx.lineTo(-5, 2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(7, -3); ctx.lineTo(2, -1); ctx.lineTo(6, 2); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Boca triste visible en la parte rota de la máscara
+    ctx.strokeStyle = '#451a03';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(1, 8, 3.5, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+  } else {
+    // Ojos heroicos clásicos
+    ctx.beginPath();
+    ctx.moveTo(-6, -4); ctx.quadraticCurveTo(-2, -5, -1, 0); ctx.quadraticCurveTo(-5, 2, -6, -4);
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(8, -4); ctx.quadraticCurveTo(3, -5, 2, 0); ctx.quadraticCurveTo(6, 2, 8, -4);
+    ctx.fill(); ctx.stroke();
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawEnemiesPresence() {
+  const isSlowed = enemySlowTimer > 0;
+
+  // Silueta / Presencia de Wolverine acechando en el borde derecho
+  const wolvX = cameraX + W - 55;
+  const wolvY = H * 0.55 + Math.sin(frameCount * 0.08) * 40;
+  ctx.save();
+  ctx.translate(wolvX, wolvY);
+  if (isSlowed) ctx.filter = 'hue-rotate(180deg) brightness(0.8)';
+  // Traje amarillo y azul + máscara con puntas negras
+  ctx.fillStyle = '#eab308';
+  ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#09090b';
+  // Orejas características de Wolverine
+  ctx.beginPath();
+  ctx.moveTo(-15, -5); ctx.lineTo(-28, -24); ctx.lineTo(-5, -14);
+  ctx.moveTo(10, -8); ctx.lineTo(20, -25); ctx.lineTo(16, -5);
+  ctx.fill();
+  // Ojos blancos furiosos
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(-14, -4, 8, 4);
+  // Garras de adamantium brillando
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 3;
+  for (let i = -1; i <= 1; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-18, 12 + i * 6);
+    ctx.lineTo(-48, 12 + i * 6);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Silueta / Presencia de Deadpool en lo alto
+  const dpX = cameraX + W * 0.75 + Math.cos(frameCount * 0.05) * 90;
+  const dpY = 75 + Math.sin(frameCount * 0.09) * 15;
+  ctx.save();
+  ctx.translate(dpX, dpY);
+  if (isSlowed) ctx.filter = 'hue-rotate(180deg) brightness(0.8)';
+  // Katanas cruzadas en la espalda
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-22, -22); ctx.lineTo(22, 22);
+  ctx.moveTo(22, -22); ctx.lineTo(-22, 22);
+  ctx.stroke();
+  // Cabeza roja con parches negros en los ojos
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#09090b';
+  ctx.beginPath(); ctx.ellipse(-7, -2, 5, 8, -0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(7, -2, 5, 8, 0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(-7, -2, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(7, -2, 2.2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  if (isSlowed) {
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(`ENEMIGOS RALENTIZADOS POR ESCOMBROS (${(enemySlowTimer / 60).toFixed(1)}s)`, cameraX + W * 0.42, 45);
+  }
+}
+
+function drawThrownDebris() {
+  thrownDebris.forEach(d => {
+    // Telaraña arrastrando el escombro
+    drawDetailedWeb(spidey.x, spidey.y, d.curX, d.curY);
+    ctx.save();
+    ctx.translate(d.curX, d.curY);
+    ctx.rotate(d.rot);
+    ctx.fillStyle = '#475569';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-22, -15);
+    ctx.lineTo(18, -20);
+    ctx.lineTo(25, 14);
+    ctx.lineTo(-15, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function drawWarningsAndAttacks() {
+  // Carteles y zonas de aviso antes de cada ataque
+  warnings.forEach(w => {
+    const pulse = Math.sin(frameCount * 0.4) > 0;
+    if (w.type === 'wolverine') {
+      // Franja de peligro horizontal desde adelante
+      ctx.fillStyle = pulse ? 'rgba(234, 179, 8, 0.24)' : 'rgba(220, 38, 38, 0.16)';
+      ctx.fillRect(cameraX, w.y - 38, W, 76);
+      ctx.strokeStyle = '#facc15';
+      ctx.setLineDash([12, 8]);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cameraX + 10, w.y - 38, W - 20, 76);
+      ctx.setLineDash([]);
+      // Cartel de aviso explícito
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText(`⚠ ${w.text} ⚠`, cameraX + W - 460, w.y + 6);
+    } else {
+      // Zona circular de caída/lanzamiento de espadas de Deadpool
+      ctx.fillStyle = pulse ? 'rgba(239, 68, 68, 0.32)' : 'rgba(239, 68, 68, 0.14)';
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, 52, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, 52, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('¡ESPADAS!', w.x - 34, w.y - 60);
+    }
+  });
+
+  // Ataques activos
+  activeAttacks.forEach(atk => {
+    if (atk.type === 'claws') {
+      // Tres zarpazos de energía y acero cruzando la pantalla
+      ctx.save();
+      ctx.translate(atk.x, atk.y);
+      for (let i = -1; i <= 1; i++) {
+        const grad = ctx.createLinearGradient(-90, 0, 90, 0);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.4, '#38bdf8');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(-95, i * 22);
+        ctx.lineTo(85, i * 22 - 6);
+        ctx.lineTo(85, i * 22 + 6);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (atk.type === 'swords') {
+      // Katanas giratorias de Deadpool
+      ctx.save();
+      ctx.translate(atk.x, atk.y);
+      ctx.rotate(atk.rot);
+      for (let k = 0; k < 2; k++) {
+        ctx.rotate(Math.PI / 2);
+        // Hoja de acero
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(-45, -3, 90, 6);
+        // Empuñadura roja y negra
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(-12, -4, 24, 8);
+      }
+      ctx.restore();
+    }
+  });
+}
+
+function drawClimaxDebris() {
+  fallingClimaxDebris.forEach(d => {
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.rotate(d.rot);
+    // Bloque de concreto y varillas de acero
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-d.w / 2, -d.h / 2, d.w, d.h);
+    // Punto de enganche de telaraña
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function drawMagnetoAndBomb() {
+  ctx.save();
+  ctx.translate(magneto.x, magneto.y);
+
+  // Aura electromagnética púrpura
+  const auraGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, magneto.repelActive ? 140 : 85);
+  auraGrad.addColorStop(0, 'rgba(192, 132, 252, 0.55)');
+  auraGrad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+  ctx.fillStyle = auraGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, magneto.repelActive ? 140 : 85, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Capa púrpura ondeante muy detallada
+  const wave = Math.sin(frameCount * 0.12) * 12;
+  ctx.fillStyle = '#581c87';
+  ctx.beginPath();
+  ctx.moveTo(-10, -25);
+  ctx.quadraticCurveTo(45, -35, 78 + wave, 45);
+  ctx.quadraticCurveTo(35, 65, -15, 45);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#a855f7';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Cuerpo / Armadura carmesí y púrpura
+  ctx.fillStyle = '#991b1b';
+  ctx.beginPath();
+  ctx.moveTo(-16, -22);
+  ctx.lineTo(16, -22);
+  ctx.lineTo(12, 26);
+  ctx.lineTo(-12, 26);
+  ctx.closePath();
+  ctx.fill();
+  // Hombreras metálicas púrpura
+  ctx.fillStyle = '#6b21a8';
+  ctx.beginPath(); ctx.arc(-16, -18, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(16, -18, 9, 0, Math.PI * 2); ctx.fill();
+
+  // Brazos extendidos controlando la bomba
+  ctx.strokeStyle = '#991b1b';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-14, -14);
+  ctx.lineTo(-42, 4);
+  ctx.stroke();
+
+  // Cabeza con el casco icónico de Magneto
+  ctx.save();
+  ctx.translate(-2, -34);
+  // Rostro sombreado dentro del casco
+  ctx.fillStyle = '#f1d5b8';
+  ctx.beginPath();
+  ctx.arc(0, 2, 11, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Casco rojo con detalles púrpura
+  ctx.fillStyle = '#b91c1c';
+  ctx.beginPath();
+  ctx.arc(0, 0, 14, Math.PI * 0.85, Math.PI * 2.15);
+  ctx.lineTo(12, 10);
+  ctx.lineTo(5, 12);
+  ctx.lineTo(4, 1);
+  ctx.lineTo(-4, 1);
+  ctx.lineTo(-5, 12);
+  ctx.lineTo(-12, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#7e22ce';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Expresión facial de Magneto (enojada o triste)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-7, -2, 4, 2.5);
+  ctx.fillRect(1, -2, 4, 2.5);
+  // Cejas del casco fruncidas
+  ctx.strokeStyle = '#4c0519';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (magneto.expression === 'sad_angry') {
+    // Cejas de dolor / tristeza y rabia contenida
+    ctx.moveTo(-8, -5); ctx.lineTo(-3, -2);
+    ctx.moveTo(6, -5); ctx.lineTo(1, -2);
+  } else {
+    ctx.moveTo(-8, -4); ctx.lineTo(-3, -1);
+    ctx.moveTo(6, -4); ctx.lineTo(1, -1);
+  }
+  ctx.stroke();
+  // Boca apretada / triste
+  ctx.beginPath();
+  ctx.arc(-1, 8, 3, Math.PI * 1.1, Math.PI * 1.9);
+  ctx.stroke();
+
+  ctx.restore();
+  ctx.restore();
+
+  // Dibujar la BOMBA controlada por Magneto
+  ctx.save();
+  ctx.translate(magneto.bombX, magneto.bombY);
+  // Campo magnético alrededor de la bomba
+  ctx.strokeStyle = 'rgba(216, 180, 254, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 24 + Math.sin(frameCount * 0.3) * 4, 0, Math.PI * 2);
+  ctx.stroke();
+  // Cuerpo metálico de la bomba
+  const bombGrad = ctx.createRadialGradient(-5, -5, 3, 0, 0, 18);
+  bombGrad.addColorStop(0, '#64748b');
+  bombGrad.addColorStop(0.6, '#1e293b');
+  bombGrad.addColorStop(1, '#020617');
+  ctx.fillStyle = bombGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, 17, 0, Math.PI * 2);
+  ctx.fill();
+  // Núcleo rojo parpadeante de la bomba
+  ctx.fillStyle = Math.floor(frameCount / 6) % 2 === 0 ? '#ef4444' : '#fca5a5';
+  ctx.beginPath();
+  ctx.arc(0, 0, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // En el desenlace (Fase 0): telaraña detallada de Spider-Man que intenta llegar pero NO alcanza
+  if (gameState === 'ENDING' && endingPhase === 0) {
+    const targetWebX = spidey.x + (magneto.bombX - spidey.x) * 0.72 * magneto.failedWebProgress;
+    const targetWebY = spidey.y + (magneto.bombY - spidey.y) * 0.72 * magneto.failedWebProgress;
+    drawDetailedWeb(spidey.x + 12, spidey.y - 10, targetWebX, targetWebY);
+  }
+}
+
+function drawExplosion() {
+  ctx.save();
+  const grad = ctx.createRadialGradient(spidey.x, spidey.y, 10, spidey.x, spidey.y, explosionRadius);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.3, '#fef08a');
+  grad.addColorStop(0.65, '#ea580c');
+  grad.addColorStop(0.9, '#991b1b');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(spidey.x, spidey.y, explosionRadius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawEndingQuote() {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+  ctx.fillRect(0, H - 130, W, 90);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'italic 28px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.shadowColor = '#000';
+  ctx.shadowBlur = 10;
+  ctx.fillText('"no pude salvar mi mundo pero al menos lo intente"', W / 2, H - 76);
+  ctx.restore();
+}
+
+// Bucle principal a 60 FPS
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+resetGame();
+loop();
+</script>
+</body>
+</html>
